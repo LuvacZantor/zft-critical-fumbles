@@ -1,8 +1,9 @@
+import { registerReminderStatusPanel } from "./reminder-status-panel.mjs";
 import { resolveCriticalEffectPolarity, resolveCriticalEffectTarget } from "./critical-targeting.mjs";
 import { hasSidebarHistoryEntry, removeSidebarHistoryEntry, updateSidebarHistoryRecipient } from "./sidebar.mjs";
 
 const MODULE_ID = "zft-critical-fumbles";
-const VERSION = "1.3.2-dev.1";
+const VERSION = "1.3.2-dev.3";
 const FUMBLE_REMINDER_SETTING = "enableFumbleReminderEffects";
 const CRITICAL_REMINDER_SETTING = "enableCriticalReminderEffects";
 const FUMBLE_ICON = `modules/${MODULE_ID}/icons/fumble-reminder.svg`;
@@ -22,6 +23,7 @@ Hooks.once("ready", () => {
   Hooks.on("createChatMessage", onCreateChatMessage);
   Hooks.on("deleteActiveEffect", onDeleteReminderActiveEffect);
   registerReminderApi();
+  registerReminderStatusPanel();
 
   console.log(`[ZFT] ✅ v${VERSION} | Reminder effects ready | Foundry ${game.version} | D&D5e ${game.system.version}`);
 });

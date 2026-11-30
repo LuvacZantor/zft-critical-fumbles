@@ -1,6 +1,17 @@
-# ZFT Critical Fumbles v1.3.2-dev.1
+# ZFT Critical Fumbles v1.3.2-dev.3
 
-## Duplicate-roll suppression (test build)
+## Native token status panel exclusion (dev.3)
+
+- Rebuilt from the original dev.1 archive, not the failed dev.2 implementation.
+- CPR can append temporary Active Effects to `.status-effects` in `renderTokenHUD`, after native status choices are generated. The presentation-only filter runs after synchronous render listeners and identifies ZFT reminders by Actor effect UUID/ID, removing their rendered rows and associated label wrappers.
+- No new setting, dependency, protected TokenHUD method override, global CSS, mutation of CONFIG.statusEffects, or changes to Actor effects or ZFT Action HUD.
+- Full names, descriptions, flags, durations, icons, sidebar history, and unrelated effects are preserved by design. The dev.1 duplicate-roll suppression is unchanged.
+- Local verification: 35 existing Node tests and seven Chromium DOM fixture tests passed. The owner confirmed in Foundry on 2026-11-30 that the previously applied critical reminder no longer appears in the native right-click menu and remains visible in ZFT Action HUD and the separate effects panel. This validates the reported defect, not every module feature or V14.
+- Remaining live tests: newly applied critical/fumble reminders, ordinary conditions, token artwork icons, player-client behavior, and removal/history behavior. Source references inspected: CPR 1.3.138 `scripts/applications/effectHud.js` and Monk's Little Details 13.03 `js/hud-changes.js`; exact installed extension versions are not confirmed.
+- Preserve live compendiums on installation. The locally accepted archive retains the uploaded baseline pack bytes; repository pack contents intentionally remain unchanged.
+- This is a development checkpoint, not a stable release. See [the dev.3 handoff](handoffs/2026-11-30-critical-fumbles-status-panel-dev3.md).
+
+## Duplicate-roll suppression (preserved from dev.1)
 
 - Fix duplicate Skill/Save/Attack/other structured d20 fumble cards: D&D5e-classified ChatMessages are no longer processed by the Generic fallback.
 - D&D5e 5.2.x copies its evaluated rolls when creating ChatMessages; roll-object identity alone is not reliable. The fallback inspects `flags.dnd5e.roll.type` and `roll.options.rollType` before processing.
@@ -18,7 +29,7 @@
 Zantor's Realms maintains its authoritative Foundry module development, validation, compatibility, and release policies in a centrally managed, private ZFT standards repository. New feature development is **Foundry V14-first**; the existing version numbers, supported environments, and release history documented here remain unchanged. This documentation notice does not imply V14 compatibility for a previously V13-only build.
 
 
-Version 1.3.2-dev.1
+Version 1.3.2-dev.3
 
 Foundry VTT V13/V14 + D&D5e critical/fumble detection framework with configurable fumble eligibility, duplicate-roll suppression, debug reporting, module-owned content compendiums, Journal-driven critical/fumble result cards, persistent player outcome tracking, bundled one-shot outcome sound pools, and optional visual reminder Active Effects.
 
@@ -252,7 +263,7 @@ await game.zftCriticalFumbles.resetUserStats(userId);
 
 After extracting this patch over the existing `Data/modules/zft-critical-fumbles` directory and restarting Foundry:
 
-1. Confirm the console reports ZFT v1.3.1 and `Critical recipient metadata ready` or `Seeded critical recipient metadata`.
+1. Confirm the console reports ZFT v1.3.2-dev.3 and `Critical recipient metadata ready` or `Seeded critical recipient metadata`.
 2. Confirm **Create Fumble Reminder Effects** is enabled.
 3. Force a structured natural 1 and confirm the rolling Actor receives one reminder Active Effect whose token icon is visible without manually changing **Always Show Effect Icon**.
 4. Confirm the reminder effect contains no mechanical Active Effect changes and remains until manually removed.

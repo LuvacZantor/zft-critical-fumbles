@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>ZFT reminder status panel regression fixture</title>
+<body><pre id="report"></pre><script type="module">
+import { excludeReminderStatusRows, registerReminderStatusPanel } from '../scripts/reminder-status-panel.mjs';
+const report = document.querySelector('#report');
+const results = [];
+const actor = { effects: new Map([
+  ['crit', { id:'crit', uuid:'Actor.a.ActiveEffect.crit', name:'Critical: Perfect Opening — The target cannot take reactions until the start of its next turn.', flags:{ 'zft-critical-fumbles': { reminderEffect:true } } }],
+  ['fumb', { id:'fumb', uuid:'Actor.a.ActiveEffect.fumb', name:'Fumble: Lost Balance', flags:{ 'zft-critical-fumbles': { reminderEffect:true } } }],
+  ['other', { id:'other', uuid:'Actor.a.ActiveEffect.other', name:'Critical: Perfect Opening — The target cannot take reactions until the start of its next turn.', flags:{} }]
+]) };
+const snapshot = JSON.stringify([...actor.effects]);
+function assert(value, message) { if(!value) throw Error(message); }
+function fixture(rows='') {
+  const root = document.createElement('div');
+  root.innerHTML = `<div class="status-effects"><input placeholder="Filter effects..."><button class="effect-control" data-status-id="prone">Prone</button>${rows}</div><div class="action-hud"><img data-effect-uuid="Actor.a.ActiveEffect.crit"></div>`;
+  document.body.append(root); return root;
+}
+function test(name, fn) { return Promise.resolve().then(fn).then(()=>results.push({name,pass:true}), e=>results.push({name,pass:false,error:String(e)})); }
+const crit = '<img class="effect-control active" data-effect-uuid="Actor.a.ActiveEffect.crit" src="critical.svg" data-tooltip-text="Critical: Perfect Opening — very long label">';
+const fumb = '<img class="effect-control active" data-effect-uuid="Actor.a.ActiveEffect.fumb" src="fumble.svg">';
+const ordinary = '<img class="effect-control active" data-effect-uuid="Actor.a.ActiveEffect.other" src="critical.svg" data-tooltip-text="Critical: Perfect Opening — very long label">';
+await test('CPR temporary rows excluded, same-title/same-art foreign effect and Prone preserved',()=>{
+ const root=fixture(crit+fumb+ordinary); assert(excludeReminderStatusRows(root,actor)===2,'two rows');
+ assert(root.querySelector('.status-effects [data-effect-uuid="Actor.a.ActiveEffect.other"]'),'other');
+ assert(root.querySelector('[data-status-id="prone"]'),'prone');
+ assert(root.querySelector('.action-hud [data-effect-uuid]'),'other HUD untouched');
+ assert(root.querySelector('input'),'filter unchanged'); root.remove();
+});
+await test('Monk label wrapper removed as a whole, no residual wide cell',()=>{
+ const root=fixture(`<div class="effect-container">${crit}<div class="effect-name">LONG LABEL</div></div><div class="effect-container">${ordinary}<div class="effect-name">NORMAL LABEL</div></div>`);
+ assert(excludeReminderStatusRows(root,actor)===1,'one row'); assert(!root.textContent.includes('LONG LABEL'),'label gone'); assert(root.textContent.includes('NORMAL LABEL'),'other label'); root.remove();
+});
+await test('Native document identifiers, explicit UUID mismatch, registered conditions preserved',()=>{
+ const root=fixture('<button class="effect-control" data-effect-id="crit">Critical</button><button class="effect-control" data-status-id="fumb">Ordinary configured status</button><button class="effect-control" data-effect-uuid="Actor.b.ActiveEffect.crit" data-effect-id="crit">Different actor</button>');
+ assert(excludeReminderStatusRows(root,actor,new Set(['fumb']))===1,'only identified matching effect'); assert(root.querySelector('[data-status-id="fumb"]'),'registered condition'); assert(root.textContent.includes('Different actor'),'foreign UUID'); root.remove();
+});
+await test('Shared container preserves sibling status controls',()=>{
+ const root=fixture(`<div class="effect-container">${crit}<button class="effect-control" data-status-id="poisoned">Poisoned</button></div>`);
+ assert(excludeReminderStatusRows(root,actor)===1,'one control removed'); assert(root.querySelector('[data-status-id="poisoned"]'),'sibling intact'); root.remove();
+});
+await test('No actor reminders: unchanged markup and repeated filtering is idempotent',()=>{
+ const root=fixture(crit+ordinary); const before=root.innerHTML; assert(excludeReminderStatusRows(root,{effects:[]})===0,'no match'); assert(root.innerHTML===before,'unchanged'); assert(excludeReminderStatusRows(root,actor)===1,'first'); assert(excludeReminderStatusRows(root,actor)===0,'second'); root.remove();
+});
+await test('Hook runs after later CPR append and Monk wrapping, including jQuery-style html',async()=>{
+ const callbacks=[]; const hooks={on(name,cb){assert(name==='renderTokenHUD','hook'); callbacks.push(cb);}};
+ assert(registerReminderStatusPanel({hooks,config:{statusEffects:[]},logger:{debug(){},warn(...a){throw Error(a.join(' '));}}}),'register'); assert(!registerReminderStatusPanel({hooks}),'only once');
+ const root=fixture(); const app={document:{actor}};
+ callbacks[0](app,[root]); root.querySelector('.status-effects').insertAdjacentHTML('beforeend',`<div class="effect-container">${crit}<div class="effect-name">LATE LABEL</div></div>${ordinary}`);
+ assert(root.textContent.includes('LATE LABEL'),'not removed until listeners complete'); await Promise.resolve(); assert(!root.textContent.includes('LATE LABEL'),'late append and wrapper removed'); assert(root.querySelector('.status-effects [data-effect-uuid="Actor.a.ActiveEffect.other"]'),'ordinary preserved'); root.remove();
+ // A second HUD render with a newly-created reminder must also be filtered.
+ const second=fixture(fumb); callbacks[0](app,second); await Promise.resolve(); assert(!second.querySelector('.status-effects [data-effect-uuid]'),'second render'); second.remove();
+ // A queued render must not filter a panel after the HUD has rebound to a different actor.
+ const third=fixture(crit); callbacks[0](app,third); app.document={actor:{effects:[]}}; await Promise.resolve(); assert(third.querySelector('.status-effects [data-effect-uuid]'),'rebound panel untouched'); third.remove();
+});
+await test('All Actor documents, flags, and original labels remain unchanged',()=>assert(JSON.stringify([...actor.effects])===snapshot,'Actor mutated'));
+report.textContent=JSON.stringify(results); document.body.dataset.done='true';
+</script></body>
